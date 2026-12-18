@@ -48,7 +48,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 const HTML = `
 <div class="board">
   <canvas data-el="canvas" tabindex="0" role="img" aria-label="Campus at night: the start at the bottom, the mess at the top, and in between roads, dirt tracks, footpaths and LBS ground, with cycles, e-rickshaws, dogs, joggers and monkeys, and campus buildings in the way."></canvas>
-  <div class="chips">
+  <div class="chips" data-el="chips">
     <div class="left">
       <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
       <button class="chip mute" type="button" data-el="pause" aria-label="Pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg></button>
@@ -63,7 +63,7 @@ const HTML = `
   <p class="count" data-el="count" aria-hidden="true" hidden></p>
   <p class="live" data-el="live" role="status" aria-live="polite"></p>
   <div class="overlay" data-el="overlay" hidden>
-    <div class="card"><h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p><button class="btn" type="button" data-el="overlay-btn"></button></div>
+    <div class="card" data-el="card" role="dialog" aria-labelledby="card-title" aria-describedby="card-text"><h2 id="card-title" data-el="overlay-title"></h2><p id="card-text" data-el="overlay-text"></p><button class="btn" type="button" data-el="overlay-btn"></button></div>
   </div>
 </div>
 `;
@@ -102,6 +102,12 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
+
+  // The board and the chips (pause and mute) behind the card: out of the Tab
+  // order and hidden from screen readers while it's open.
+  function setInert(on) {
+    for (const behind of [el.canvas, $('chips')]) behind.inert = on;
+  }
 
   return {
     ...el,
@@ -160,10 +166,15 @@ export function createView(root) {
       toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
     },
 
+    // The pause and game-over card. It's a dialog named by its title and
+    // described by its text, so a screen reader reads both, then the button,
+    // when the focus lands on it. Nothing else on the board can be reached
+    // while it's open, but Tab can still leave the game for the rest of the page.
     showOverlay(title, text, button) {
       $('overlay-title').textContent = title;
       $('overlay-text').textContent = text;
       el.overlayButton.textContent = button;
+      setInert(true);
       $('overlay').hidden = false;
       // No scrolling: a board paused off screen stays where the reader left it.
       el.overlayButton.focus({ preventScroll: true });
@@ -174,8 +185,10 @@ export function createView(root) {
       $('toast').classList.remove('on');
     },
 
+    // Before the focus goes back to the board: an inert canvas can't take it.
     hideOverlay() {
       $('overlay').hidden = true;
+      setInert(false);
     },
 
     // Boxes on the board (px, the same units the canvas draws in) that the day
